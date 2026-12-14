@@ -15,30 +15,29 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware   # Permite que la web llame a la API
 from fastapi.responses import FileResponse           # Para devolver index.html
 from fastapi.staticfiles import StaticFiles          # Para servir las imágenes de la biblioteca
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer   # Esquema Bearer (botón Authorize)
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer   # Esquema Bearer
 from pydantic import BaseModel, Field    # Para definir y validar los datos que llegan
 
 
-# CREACIÓN DE LA APLICACIÓN
+# LA APLICACIÓN
 
-# persistAuthorization hace que Swagger recuerde el token al recargar la página
+# persistAuthorization para swagger
 app = FastAPI(swagger_ui_parameters={"persistAuthorization": True})
 
-# CORS: por defecto, un navegador bloquea las peticiones de una página web
+# Un navegador bloquea las peticiones de una página web
 # a una API que está en otra dirección. Esta configuración las permite.
-# "*" significa "cualquier origen": cómodo para pruebas, pero antes de
-# publicar la web conviene restringirlo a tu dominio.
+# "*" significa "cualquier origen"
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["*"],
-    allow_headers=["*"],   # incluye la cabecera Authorization que usamos para el token
+    allow_headers=["*"],   # incluye la cabecera Authorization
 )
 
 
 # BASE DE DATOS
 
-# Nombre del archivo de la base de datos (se crea solo si no existe)
+# Nombre del archivo de la base de datos (se crea solo)
 DB = "wikiverse.db"
 
 
@@ -57,7 +56,7 @@ def get_conn():
 # (y no borra datos) si las tablas ya existían.
 with get_conn() as conn:
 
-    # Tabla de mensajes (de las primeras pruebas; ahora no tiene endpoints)
+    # Tabla de mensajes (todavía no tiene endpoints)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS mensajes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -92,7 +91,7 @@ with get_conn() as conn:
         )
     """)
 
-    # Biblioteca de imágenes: un objetivo es un objeto del cielo (p. ej. Barnard's Star)
+    # Biblioteca de imágenes: un objetivo es un objeto del cielo (ej: Barnard's Star)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS objetivos (
             key TEXT PRIMARY KEY,                -- identificador corto, p. ej. "barnards"
@@ -162,10 +161,10 @@ with get_conn() as conn:
 
 # USUARIOS: CONSTANTES Y FUNCIONES AUXILIARES
 
-ITERACIONES = 600_000            # Cuántas veces se repite el cálculo del hash (más = más seguro, más lento)
+ITERACIONES = 600_000            # Cuántas veces se repite el cálculo del hash 
 SESION_SEG = 7 * 24 * 3600       # Las sesiones duran 7 días (en segundos)
 
-# Un email válido: algo, una @, algo, un punto y algo (comprobación sencilla)
+# Para que el email sea válido
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 # Una URL de LinkedIn válida: https://www.linkedin.com/in/loquesea
@@ -177,12 +176,11 @@ LINKEDIN_RE = re.compile(
 def hashear_password(password: str) -> str:
     """Convierte la contraseña en un hash con sal aleatoria.
     Nunca se guarda la contraseña en texto plano."""
-    # La "sal" es un valor aleatorio distinto para cada usuario. Así, dos
-    # personas con la misma contraseña tienen hashes diferentes.
+    # La "sal" es un valor aleatorio distinto para cada usuario.
     sal = secrets.token_bytes(16)
     # PBKDF2: algoritmo pensado para contraseñas, deliberadamente lento
     h = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), sal, ITERACIONES)
-    # Se guarda todo junto en un texto: algoritmo$iteraciones$sal$hash
+    # Se guarda todo junto en un texto
     return f"pbkdf2_sha256${ITERACIONES}${sal.hex()}${h.hex()}"
 
 
@@ -255,7 +253,7 @@ def usuario_actual(
     # Si no llega la cabecera (o no es de tipo Bearer), no hay sesión
     if credenciales is None:
         raise HTTPException(status_code=401, detail="Falta el token de sesión.")
-    # FastAPI ya separó la palabra "Bearer": aquí solo queda el token
+
     token = credenciales.credentials.strip()
     with get_conn() as conn:
         # Busca una sesión con ese token que no haya caducado
@@ -302,8 +300,7 @@ class LoginIn(BaseModel):
 def registrar_usuario(datos: RegistroIn):
     """Crea una cuenta nueva y deja al usuario con la sesión iniciada."""
 
-    # Normaliza el email (sin espacios y en minúsculas) para que
-    # "Ana@x.com" y "ana@x.com" sean la misma cuenta
+    # Normaliza el email
     email = datos.email.strip().lower()
     if not EMAIL_RE.match(email):
         raise HTTPException(status_code=422, detail="El email no es válido.")
@@ -654,7 +651,7 @@ def reportar_anomalia(datos: AnomaliaIn, usuario=Depends(usuario_actual)):
                  datos.method, (datos.nota or "").strip() or None),
             )
         except sqlite3.IntegrityError:
-            # Salta por la restricción UNIQUE de la tabla: ese par ya lo reportó este usuario
+            # Salta por la restricción UNIQUE de la tabla: el par ya lo reportó este usuario
             raise HTTPException(status_code=409, detail="Ya reportaste este par de exposiciones.")
 
     # El estado siempre empieza como "unverified_candidate": lo decide el servidor, no la web
